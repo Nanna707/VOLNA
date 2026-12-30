@@ -1,13 +1,16 @@
 init offset = 20
 
 init 1 python:
-    def _volna_audio(path):
-        return path if renpy.loadable(path) else None
+    def _volna_audio(*paths):
+        for p in paths:
+            if renpy.loadable(p):
+                return p
+        return None
 
     MUSIC = {
-        "standard": _volna_audio("audio/music_standard.mp3"),
-        "krampus": _volna_audio("audio/music_krampus.wav"),
-        "good": _volna_audio("audio/music_good.mp3"),
+        "standard": _volna_audio("audio/music_standard.ogg", "audio/music_standard.wav", "audio/music_standard.mp3"),
+        "krampus": _volna_audio("audio/music_krampus.wav", "audio/music_krampus.ogg", "audio/music_krampus.mp3"),
+        "good": _volna_audio("audio/music_good.ogg", "audio/music_good.wav", "audio/music_good.mp3"),
     }
 
     SND = {
@@ -43,7 +46,7 @@ init 1 python:
         "lighter": _volna_audio("audio/sfx_lighter.mp3"),
         "rewind": _volna_audio("audio/sfx_clock_rewind.wav"),
         "chain": _volna_audio("audio/sfx_chain_drag_close.mp3"),
-        "chain_far": _volna_audio("audio/sfx_chain_drag_far.wav"),
+        "chain_far": _volna_audio("audio/sfx_chain_drag_close.mp3"),
         "steps": _volna_audio("audio/sfx_steps_heavy.wav"),
         "crack": _volna_audio("audio/sfx_glass_crack.wav"),
         "beast": _volna_audio("audio/sfx_breath_beast.wav"),
@@ -68,33 +71,43 @@ init 1 python:
     NAME_FONT = _pick("fonts/angrybirds.ttf", "fonts/AngryBirds.ttf") or gui.name_text_font
     G_CAP_H = _pick("gui/cap_hover.png")
 
-    TB_W = int(W * 0.84)
-    TB_H = int(H * 0.31)
-    TB_YOFF = -int(H * 0.055)
-    TB_BACKGROUND = Frame(G_TXT, 60, 60) if G_TXT else Solid("#120a08e6")
+    TB_TARGET_W = int(W * 0.72)
+    TB_TARGET_H = int(H * 0.27)
+    TB_W = TB_TARGET_W
+    TB_H = TB_TARGET_H
+    if G_TXT:
+        try:
+            _tb_iw, _tb_ih = renpy.image_size(G_TXT)
+            _tb_scale = min(TB_TARGET_W / float(_tb_iw), TB_TARGET_H / float(_tb_ih))
+            TB_W = int(_tb_iw * _tb_scale)
+            TB_H = int(_tb_ih * _tb_scale)
+        except Exception:
+            pass
+    TB_BACKGROUND = Transform(G_TXT, xysize=(TB_W, TB_H)) if G_TXT else Solid("#120a08e6")
 
-    DLG_SIZE = int(H * 0.034)
-    DLG_X = int(TB_W * 0.045)
-    DLG_Y = int(TB_H * 0.16)
+    DLG_SIZE = int(H * 0.032)
+    DLG_X = int(TB_W * 0.07)
+    DLG_Y = int(TB_H * 0.22)
     DLG_W = TB_W - 2 * DLG_X
     DLG_LINE = int(H * 0.008)
 
-    NAME_SIZE = int(H * 0.044)
+    NAME_SIZE = int(H * 0.052)
     NAME_X = DLG_X
-    NAME_Y = -int(H * 0.055)
-    NAME_PAD_X = int(W * 0.022)
-    NAME_PAD_Y = int(H * 0.014)
-    NAME_BACKGROUND = Frame(G_NAME, 30, 30) if G_NAME else Solid("#1a100cd0")
+    NAME_Y = -int(H * 0.070)
+    NAME_PAD_X = int(W * 0.030)
+    NAME_PAD_Y = int(H * 0.020)
+    NAME_BACKGROUND = Frame(G_NAME, 24, 24) if G_NAME else Solid("#1a100cd0")
 
     CAP_SIZE = (int(H * 0.15), int(H * 0.15))
 
     CHOICE_IDLE = Frame(G_CH_I, 30, 30) if G_CH_I else None
     CHOICE_HOVER = Frame(G_CH_H, 30, 30) if G_CH_H else CHOICE_IDLE
     CHOICE_PRESSED = Frame(G_CH_P, 30, 30) if G_CH_P else CHOICE_IDLE
-    CHOICE_W = int(W * 0.55)
-    CHOICE_PAD_X = int(W * 0.03)
-    CHOICE_PAD_Y = int(H * 0.024)
-    CHOICE_SIZE = int(H * 0.028)
+    CHOICE_W = int(W * 0.50)
+    CHOICE_PAD_X = int(W * 0.02)
+    CHOICE_PAD_Y = int(H * 0.010)
+    CHOICE_SIZE = int(H * 0.026)
+    CHOICE_SPACING = int(H * 0.012)
 
 init 21:
     style say_window:
@@ -103,7 +116,7 @@ init 21:
         xsize TB_W
         ysize TB_H
         yalign 1.0
-        yoffset TB_YOFF
+        yoffset -int(H * 0.055)
         background TB_BACKGROUND
 
     style say_dialogue:
@@ -131,6 +144,10 @@ init 21:
         top_padding NAME_PAD_Y
         bottom_padding NAME_PAD_Y
 
+    style choice_vbox:
+        ypos 0.5
+        spacing CHOICE_SPACING
+
     style choice_button:
         background CHOICE_IDLE
         hover_background CHOICE_HOVER
@@ -151,9 +168,32 @@ init 21:
     style quick_button_text:
         font NAME_FONT
 
+screen volna_btn(lbl, icon, act):
+    $ bw = int(W * 0.24)
+    $ bh = int(H * 0.070)
+    $ s = int(bh * 0.60)
+    $ ipx = int(bw * 0.04)
+    button:
+        action act
+        xsize bw
+        ysize bh
+        padding (0, 0)
+        background (Frame(G_MN_I, 30, 30) if G_MN_I else Solid("#1a100c"))
+        hover_background (Frame(G_MN_H, 30, 30) if G_MN_H else Solid("#2a1a10"))
+        selected_background (Frame(G_MN_H, 30, 30) if G_MN_H else Solid("#2a1a10"))
+        foreground (Transform(ICON[icon], xysize=(s, s), xpos=ipx, yalign=0.5) if ICON.get(icon) else Null())
+        hover_foreground (Transform(ICON_H[icon] or ICON[icon], xysize=(s, s), xpos=ipx, yalign=0.5) if ICON.get(icon) else Null())
+        text lbl:
+            xalign 0.5
+            yalign 0.5
+            size int(H * 0.026)
+            font (FONT_UI or gui.text_font)
+            color "#e8dcc8"
+            hover_color "#ffcf5c"
+
 screen main_menu():
     tag menu
-    on "show" action Function(M, "standard", 0.5, 1.5)
+    on "show" action Function(M, "krampus", 0.5, 1.5)
     add (MM_BG if MM_BG else Solid("#120a08")) zoom MM_ZOOM xalign 0.5 yalign 0.5
     $ n_open = len(persistent.volna_endings)
     use volna_topbar
@@ -215,19 +255,19 @@ screen ending_card(k):
     modal True
     zorder 150
     $ e = end_data(k)
-    $ s = int(H * 0.085)
+    $ s = int(H * 0.11)
     add Solid("#07040390")
     frame:
         xalign 0.5
         yalign 0.5
-        xsize int(W * 0.46)
+        xsize int(W * 0.40)
         background (Frame(G_END[e[2]], 60, 60) if G_END[e[2]] else Solid("#1a100c"))
-        padding (int(W * 0.035), int(H * 0.05))
+        padding (int(W * 0.03), int(H * 0.04))
         vbox:
-            spacing int(H * 0.02)
+            spacing int(H * 0.016)
             xfill True
             text e[1]:
-                size int(H * 0.044)
+                size int(H * 0.042)
                 font (FONT_UI or gui.text_font)
                 color ("#2a1a10" if e[2] == "good" else "#f4e9d8")
                 xalign 0.5
@@ -237,7 +277,8 @@ screen ending_card(k):
                 color ("#5a4530" if e[2] == "good" else "#d9cfbe")
                 xalign 0.5
                 text_align 0.5
-            null height int(H * 0.02)
+                xmaximum int(W * 0.30)
+            null height int(H * 0.018)
             hbox:
                 spacing int(W * 0.035)
                 xalign 0.5
