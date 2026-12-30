@@ -542,6 +542,12 @@ init 10 python:
     gui.interface_text_font = FONT_UI
     gui.button_text_font = FONT_UI
     gui.choice_button_text_font = FONT_UI
+    gui.label_text_font = FONT_UI
+    gui.quick_button_text_font = FONT_TEXT
+    gui.navigation_button_text_font = FONT_UI
+    gui.history_text_font = FONT_TEXT
+    gui.file_slot_text_font = FONT_TEXT
+    gui.notify_text_font = FONT_TEXT
     style.default.font = FONT_TEXT
     style.button_text.font = FONT_UI
 
@@ -603,17 +609,26 @@ init 10 python:
     CHOICE_IDLE = Frame(G_CH_I, 30, 30) if G_CH_I else None
     CHOICE_HOVER = Frame(G_CH_H, 30, 30) if G_CH_H else CHOICE_IDLE
     CHOICE_PRESSED = Frame(G_CH_P, 30, 30) if G_CH_P else CHOICE_IDLE
-    CHOICE_W = int(W * 0.60)
+    CHOICE_W = int(W * 0.45)
     CHOICE_PAD_X = int(W * 0.02)
-    CHOICE_PAD_Y = int(H * 0.020)
-    CHOICE_SIZE = int(H * 0.030)
-    CHOICE_H = int(H * 0.10)
-    CHOICE_SPACING = int(H * 0.012)
+    CHOICE_PAD_Y = int(H * 0.018)
+    CHOICE_SIZE = int(H * 0.026)
+    CHOICE_H = int(H * 0.12)
+    CHOICE_SPACING = int(H * 0.006)
     gui.choice_button_width = CHOICE_W
     gui.choice_button_height = CHOICE_H
     gui.choice_button_text_size = CHOICE_SIZE
 
 init 11:
+    style gui_text:
+        font TEXT_FONT
+
+    style label_text:
+        font NAME_FONT
+
+    style prompt_text:
+        font TEXT_FONT
+
     style say_window:
         xalign 0.5
         xfill False
@@ -649,7 +664,8 @@ init 11:
         bottom_padding NAME_PAD_Y
 
     style choice_vbox:
-        ypos 0.5
+        ypos 0.65
+        yanchor 1.0
         spacing CHOICE_SPACING
 
     style choice_button:
@@ -667,6 +683,11 @@ init 11:
     style choice_button_text:
         font NAME_FONT
         size CHOICE_SIZE
+        xalign 0.5
+        yalign 0.5
+        text_align 0.5
+        layout "subtitle"
+        xmaximum CHOICE_W - 2 * CHOICE_PAD_X
         color "#f4e9d8"
         hover_color "#ffcf5c"
 
@@ -685,11 +706,84 @@ init 11:
     style notify_text:
         font TEXT_FONT
 
+    style pref_label_text:
+        font NAME_FONT
+
+    style radio_button_text:
+        font NAME_FONT
+
+    style check_button_text:
+        font NAME_FONT
+
+    style slider_button_text:
+        font NAME_FONT
+
+    style mute_all_button_text:
+        font NAME_FONT
+
+    style about_label_text:
+        font NAME_FONT
+
+    style about_text:
+        font TEXT_FONT
+
+    style game_menu_label_text:
+        font NAME_FONT
+
+    style return_button_text:
+        font NAME_FONT
+
+    style radio_label_text:
+        font NAME_FONT
+
+    style check_label_text:
+        font NAME_FONT
+
+    style slider_label_text:
+        font NAME_FONT
+
+    style history_label_text:
+        font NAME_FONT
+
+    style page_label_text:
+        font NAME_FONT
+
+    style page_button_text:
+        font NAME_FONT
+
+    style slot_button_text:
+        font TEXT_FONT
+
+    style slot_time_text:
+        font TEXT_FONT
+
+    style slot_name_text:
+        font TEXT_FONT
+
+    style confirm_prompt_text:
+        font TEXT_FONT
+
+    style confirm_button_text:
+        font NAME_FONT
+
+    style skip_text:
+        font TEXT_FONT
+
 # ---------------------------------------------------------------- ЭКРАНЫ
 screen flashfx(c, t):
     zorder 200
     add Solid(c)
     timer t action Hide("flashfx", dissolve)
+
+screen choice(items):
+    style_prefix "choice"
+    vbox:
+        xalign 0.5
+        ypos 0.65
+        yanchor 1.0
+        spacing CHOICE_SPACING
+        for i in items:
+            textbutton i.caption action i.action
 
 screen quick_menu():
     zorder 101
@@ -710,17 +804,20 @@ screen quick_menu():
 
 screen volna_topbar():
     zorder 120
-    $ s = int(H * 0.062)
+    $ s = int(H * 0.085)
     fixed:
         xanchor 1.0
         xpos (W - int(W * 0.055))
         ypos int(H * 0.035)
         xysize (s, s)
-        imagebutton:
-            idle (ICON["sound"] or Solid("#00000000"))
-            hover (ICON_H["sound"] or ICON["sound"] or Solid("#00000000"))
-            action ToggleMute(["music", "sfx", "voice"])
+        button:
             xysize (s, s)
+            padding (0, 0)
+            background Solid("#00000000")
+            hover_background Solid("#00000000")
+            foreground (Transform(ICON["sound"], xysize=(s, s), xalign=0.5, yalign=0.5) if ICON["sound"] else Null())
+            hover_foreground (Transform(ICON_H["sound"] or ICON["sound"], xysize=(s, s), xalign=0.5, yalign=0.5) if (ICON_H["sound"] or ICON["sound"]) else Null())
+            action ToggleMute(["music", "sfx", "voice"])
         if is_muted():
             text "✕":
                 xalign 0.5 yalign 0.5
