@@ -231,13 +231,14 @@ init -5 python:
         except Exception:
             pass
 
-    def _fit_bg(path):
+    def _fit_bg(path, img=None):
+        base = img if img is not None else path
         try:
             _iw, _ih = renpy.image_size(path)
             _z = min(W / float(_iw), H / float(_ih))
-            _img = im.FactorScale(path, _z)
+            _img = im.FactorScale(base, _z)
         except Exception:
-            _img = path
+            _img = base
         return Transform(_img, xpos=0.5, ypos=0.5, xanchor=0.5, yanchor=0.5)
 
     if STREET_SRC:
@@ -246,12 +247,11 @@ init -5 python:
         renpy.image("street", Solid("#0b1020"))
 
     if BAR_SRC:
-        _bar_base = _fit_bg(BAR_SRC)
-        renpy.image("bar", _bar_base)
-        renpy.image("bar_bw", im.MatrixColor(_bar_base, im.matrix.desaturate()))
-        renpy.image("bar_red", im.MatrixColor(_bar_base, im.matrix.tint(1.0, 0.40, 0.40)))
-        renpy.image("bar_dark", im.MatrixColor(_bar_base,
-                    im.matrix.tint(1.0, 0.35, 0.35) * im.matrix.brightness(-0.22)))
+        renpy.image("bar", _fit_bg(BAR_SRC))
+        renpy.image("bar_bw", _fit_bg(BAR_SRC, im.MatrixColor(BAR_SRC, im.matrix.desaturate())))
+        renpy.image("bar_red", _fit_bg(BAR_SRC, im.MatrixColor(BAR_SRC, im.matrix.tint(1.0, 0.40, 0.40))))
+        renpy.image("bar_dark", _fit_bg(BAR_SRC, im.MatrixColor(BAR_SRC,
+                    im.matrix.tint(1.0, 0.35, 0.35) * im.matrix.brightness(-0.22))))
     else:
         renpy.image("bar", Solid("#160c12"))
         renpy.image("bar_bw", Solid("#1b1b1b"))
