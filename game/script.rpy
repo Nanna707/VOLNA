@@ -5,8 +5,6 @@
 define config.name = "С новым годом, VOLNA!"
 define config.language = "russian"
 define gui.show_name = True
-define config.screen_width = 1280
-define config.screen_height = 920
 
 # ---------------------------------------------------------------- ПЕРСОНАЖИ
 define narrator = Character(None, what_color="#d9cfbe", what_italic=True)
@@ -901,7 +899,7 @@ screen endings():
                                 color dcol
                                 xmaximum int(cw * 0.68)
                         if opened and G_STAMP:
-                            add G_STAMP zoom 0.20 xpos cw ypos chh xanchor 0.5 yanchor 0.5
+                            add G_STAMP zoom 0.20 xpos (cw - int(cw * 0.03)) ypos (chh - int(chh * 0.04)) xanchor 0.5 yanchor 0.5
 
 screen ending_card(k):
     modal True
