@@ -53,14 +53,14 @@ init -5 python:
 
     def is_muted():
         try:
-            return bool(renpy.game.preferences.mute.get("music", False))
+            return all(renpy.game.preferences.mute.get(c, False) for c in ("music", "sfx", "voice"))
         except Exception:
             return False
 
     MUSIC = {
-        "standard": _volna_audio("audio/music_standard.ogg", "audio/music_standard.wav", "audio/music_standard.mp3"),
-        "krampus": _volna_audio("audio/music_krampus.wav", "audio/music_krampus.ogg", "audio/music_krampus.mp3"),
-        "good": _volna_audio("audio/music_good.ogg", "audio/music_good.wav", "audio/music_good.mp3"),
+        "standard": _volna_audio("audio/music_standard.mp3"),
+        "krampus": _volna_audio("audio/music_krampus.wav"),
+        "good": _volna_audio("audio/music_good.mp3"),
     }
 
     SND = {
@@ -96,7 +96,7 @@ init -5 python:
         "lighter": _volna_audio("audio/sfx_lighter.mp3"),
         "rewind": _volna_audio("audio/sfx_clock_rewind.wav"),
         "chain": _volna_audio("audio/sfx_chain_drag_close.mp3"),
-        "chain_far": _volna_audio("audio/sfx_chain_drag_close.mp3"),
+        "chain_far": _volna_audio("audio/sfx_chain_drag_far.wav"),
         "steps": _volna_audio("audio/sfx_steps_heavy.wav"),
         "crack": _volna_audio("audio/sfx_glass_crack.wav"),
         "beast": _volna_audio("audio/sfx_breath_beast.wav"),
@@ -106,7 +106,7 @@ init -5 python:
         "sub": _volna_audio("audio/sfx_sub_drop.wav"),
         "pulse": _volna_audio("audio/sfx_low_pulse.wav"),
         "sack": _volna_audio("audio/sfx_meshok.mp3"),
-        "neck": _volna_audio("audio/sfx_neck_crack.aiff"),
+        "neck": _volna_audio("audio/sfx_neck_crack.mp3"),
         "sneeze": _volna_audio("audio/sfx_sneeze.wav"),
         "ferris": _volna_audio("audio/sfx_ferris_creak.wav"),
         "chimes": _volna_audio("audio/sfx_chimes_midnight.flac"),
@@ -190,7 +190,7 @@ init -5 python:
 
     W = config.screen_width
     H = config.screen_height
-    DLG_SIZE = int(H * 0.031)
+    DLG_SIZE = int(H * 0.028)
 
     def _shake(amp):
         def f(trans, st, at):
@@ -221,34 +221,30 @@ init -5 python:
     MM_BG = _pick("images/menu_bg.jpg", "images/menu_bg.png",
                   "images/заставка в главном меню.jpeg", "gui/main_menu.png")
 
-    MM_ZOOM = 1.0
-    if MM_BG:
+    def _fit_bg(path, img=None):
+        base = img if img is not None else path
         try:
-            _mw, _mh = renpy.image_size(MM_BG)
-            MM_ZOOM = max(W / float(_mw), H / float(_mh))
+            iw, ih = renpy.image_size(path)
+            z = max(W / float(iw), H / float(ih))
+            scaled_w = int(iw * z) + 1
+            scaled_h = int(ih * z) + 1
+            cx = max(0, (scaled_w - W) // 2)
+            cy = max(0, (scaled_h - H) // 2)
+            return im.Crop(im.FactorScale(base, z), (cx, cy, W, H))
         except Exception:
-            pass
+            return base
 
     if STREET_SRC:
-        try:
-            _sw, _sh = renpy.image_size(STREET_SRC)
-            _z = max(W / float(_sw), H / float(_sh))
-            _sw2 = int(_sw * _z)
-            _sh2 = int(_sh * _z)
-            _cx = max(0, (_sw2 - W) // 2)
-            _cy = max(0, (_sh2 - H) // 2)
-            renpy.image("street", im.Crop(im.FactorScale(STREET_SRC, _z), (_cx, _cy, W, H)))
-        except Exception:
-            renpy.image("street", STREET_SRC)
+        renpy.image("street", _fit_bg(STREET_SRC))
     else:
         renpy.image("street", Solid("#0b1020"))
 
     if BAR_SRC:
-        renpy.image("bar", BAR_SRC)
-        renpy.image("bar_bw", im.MatrixColor(BAR_SRC, im.matrix.desaturate()))
-        renpy.image("bar_red", im.MatrixColor(BAR_SRC, im.matrix.tint(1.0, 0.40, 0.40)))
-        renpy.image("bar_dark", im.MatrixColor(BAR_SRC,
-                    im.matrix.tint(1.0, 0.35, 0.35) * im.matrix.brightness(-0.22)))
+        renpy.image("bar", _fit_bg(BAR_SRC))
+        renpy.image("bar_bw", _fit_bg(BAR_SRC, im.MatrixColor(BAR_SRC, im.matrix.desaturate())))
+        renpy.image("bar_red", _fit_bg(BAR_SRC, im.MatrixColor(BAR_SRC, im.matrix.tint(1.0, 0.40, 0.40))))
+        renpy.image("bar_dark", _fit_bg(BAR_SRC, im.MatrixColor(BAR_SRC,
+                    im.matrix.tint(1.0, 0.35, 0.35) * im.matrix.brightness(-0.22))))
     else:
         renpy.image("bar", Solid("#160c12"))
         renpy.image("bar_bw", Solid("#1b1b1b"))
@@ -266,6 +262,7 @@ init -5 python:
     }
     EMOS = ["norm", "happy", "sad", "angry"]
     HAVE = set()
+    DISP_SIZE = {}
 
     def _reg(tag, emo, target):
         cands = []
@@ -282,8 +279,14 @@ init -5 python:
         try:
             w, h = renpy.image_size(p)
             img = im.FactorScale(p, target / float(h))
+            DISP_SIZE[tag + " " + emo] = (w * target / float(h), target)
         except Exception:
             img = p
+            try:
+                w, h = renpy.image_size(p)
+                DISP_SIZE[tag + " " + emo] = (w, h)
+            except Exception:
+                pass
         renpy.image(tag + " " + emo, img)
         HAVE.add(tag + " " + emo)
 
@@ -297,6 +300,8 @@ init -5 python:
                 for _a in EMOS:
                     if (_t + " " + _a) in HAVE:
                         renpy.image(_t + " " + _e, _t + " " + _a)
+                        if (_t + " " + _a) in DISP_SIZE:
+                            DISP_SIZE[_t + " " + _e] = DISP_SIZE[_t + " " + _a]
                         HAVE.add(_t + " " + _e)
                         break
 
@@ -362,12 +367,6 @@ init -5 python:
 
     # ---- расстановка: сколько фигур на экране -> равномерные позиции
     ORDER = ["emil", "maxim", "egor", "daniil", "vanya", "krampus"]
-    POSX = {1: [0.5],
-            2: [0.28, 0.72],
-            3: [0.20, 0.50, 0.80],
-            4: [0.16, 0.39, 0.62, 0.85],
-            5: [0.12, 0.31, 0.50, 0.69, 0.88],
-            6: [0.10, 0.26, 0.42, 0.58, 0.74, 0.90]}
     EMO = dict((t, "norm") for t in ORDER)
     POS = {}
     ON = set()
@@ -377,6 +376,8 @@ init -5 python:
 
     def _show(tag, x, z=1.0, extra=None):
         atl = [place(x, z)]
+        if tag == "krampus" and x > 0.5:
+            atl.append(fliph)
         if extra:
             atl.append(_tf(extra))
         renpy.show(tag + " " + EMO[tag], at_list=atl)
@@ -389,17 +390,32 @@ init -5 python:
             ON.discard(tag)
             POS.pop(tag, None)
 
+    def _layout(tags):
+        active = [t for t in ORDER if t in tags]
+        if not active:
+            return
+        base_z = dict((t, 1.06 if t == "krampus" else 1.0) for t in active)
+        widths = []
+        for t in active:
+            key = t + " " + EMO[t]
+            dw, dh = DISP_SIZE.get(key, (W * 0.18, GUY_H))
+            widths.append(dw * base_z[t])
+        n = len(active)
+        gap = W * 0.025
+        required = sum(widths) + gap * (n - 1)
+        fit = min(1.0, (W * 0.90) / required) if required > 0 else 1.0
+        scaled = [w * fit for w in widths]
+        total = sum(scaled) + gap * fit * (n - 1)
+        x = (W - total) / 2.0
+        for i, t in enumerate(active):
+            _show(t, (x + scaled[i] / 2.0) / W, base_z[t] * fit)
+            x += scaled[i] + gap * fit
+
     def CAST(*tags):
         for t in ORDER:
             if t not in tags:
                 _drop(t)
-        xs = POSX.get(len(tags), POSX[6])
-        i = 0
-        for t in ORDER:
-            if t in tags:
-                z = 1.06 if t == "krampus" else 1.0
-                _show(t, xs[i], z)
-                i += 1
+        _layout(tags)
         renpy.transition(dissolve)
 
     def N():
@@ -529,30 +545,23 @@ transform stepforward:
     zoom 1.0
     ease 0.4 zoom 1.05
 
+transform fliph:
+    xzoom -1
+
 # ---------------------------------------------------------------- ШРИФТЫ И РАСПОЛОЖЕНИЕ
 init 10 python:
-    FONT_TEXT = _pick("fonts/century.ttf", "fonts/CenturyGothic.ttf", "fonts/GOTHIC.TTF")
-    FONT_TB   = _pick("fonts/century_bold.ttf", "fonts/GOTHICB.TTF")
-    FONT_TI   = _pick("fonts/century_italic.ttf", "fonts/GOTHICI.TTF")
-    FONT_TBI  = _pick("fonts/century_bold_italic.ttf", "fonts/GOTHICBI.TTF")
-    FONT_UI   = _pick("fonts/angrybirds.ttf", "fonts/AngryBirds.ttf")
+    FONT_TEXT = "fonts/century.ttf"
+    FONT_UI = "fonts/Angry_Birds.ttf"
+    TEXT_FONT = FONT_TEXT
+    NAME_FONT = FONT_UI
 
-    if FONT_TEXT:
-        gui.text_font = FONT_TEXT
-        if FONT_TB:
-            config.font_replacement_map[(FONT_TEXT, True, False)] = (FONT_TB, False, False)
-        if FONT_TI:
-            config.font_replacement_map[(FONT_TEXT, False, True)] = (FONT_TI, False, False)
-        if FONT_TBI:
-            config.font_replacement_map[(FONT_TEXT, True, True)] = (FONT_TBI, False, False)
-
-    if FONT_UI:
-        gui.interface_text_font = FONT_UI
-        gui.name_text_font = FONT_UI
-        gui.button_text_font = FONT_UI
-
-    TEXT_FONT = FONT_TEXT or gui.text_font
-    NAME_FONT = FONT_UI or gui.name_text_font
+    gui.text_font = FONT_TEXT
+    gui.name_text_font = FONT_UI
+    gui.interface_text_font = FONT_UI
+    gui.button_text_font = FONT_UI
+    gui.choice_button_text_font = FONT_UI
+    style.default.font = FONT_TEXT
+    style.button_text.font = FONT_UI
 
     G_CAP_H = _pick("gui/cap_hover.png")
 
@@ -570,13 +579,13 @@ init 10 python:
             pass
     TB_BACKGROUND = Transform(G_TXT, xysize=(TB_W, TB_H)) if G_TXT else Solid("#120a08e6")
 
-    DLG_SIZE = int(H * 0.032)
+    DLG_SIZE = int(H * 0.028)
     DLG_X = int(TB_W * 0.07)
     DLG_Y = int(TB_H * 0.22)
     DLG_W = TB_W - 2 * DLG_X
     DLG_LINE = int(H * 0.008)
 
-    NAME_SIZE = int(H * 0.052)
+    NAME_SIZE = int(H * 0.034)
     NAME_X = DLG_X
     NAME_Y = -int(H * 0.070)
     NAME_PAD_X = int(W * 0.030)
@@ -607,8 +616,9 @@ init 10 python:
     CHOICE_PRESSED = Frame(G_CH_P, 30, 30) if G_CH_P else CHOICE_IDLE
     CHOICE_W = int(W * 0.50)
     CHOICE_PAD_X = int(W * 0.02)
-    CHOICE_PAD_Y = int(H * 0.010)
+    CHOICE_PAD_Y = int(H * 0.020)
     CHOICE_SIZE = int(H * 0.026)
+    CHOICE_H = int(H * 0.072)
     CHOICE_SPACING = int(H * 0.012)
 
 init 11:
@@ -651,6 +661,7 @@ init 11:
         spacing CHOICE_SPACING
 
     style choice_button:
+        ysize CHOICE_H
         background CHOICE_IDLE
         hover_background CHOICE_HOVER
         selected_background CHOICE_HOVER
@@ -668,7 +679,19 @@ init 11:
         hover_color "#ffcf5c"
 
     style quick_button_text:
+        font TEXT_FONT
+
+    style history_text:
+        font TEXT_FONT
+
+    style history_name_text:
         font NAME_FONT
+
+    style file_slot_text:
+        font TEXT_FONT
+
+    style notify_text:
+        font TEXT_FONT
 
 # ---------------------------------------------------------------- ЭКРАНЫ
 screen flashfx(c, t):
@@ -698,13 +721,13 @@ screen volna_topbar():
     $ s = int(H * 0.062)
     fixed:
         xanchor 1.0
-        xpos (W - int(W * 0.030))
+        xpos (W - int(W * 0.055))
         ypos int(H * 0.035)
         xysize (s, s)
         imagebutton:
-            idle (ICON["sound"] or Solid("#00000000"))
-            hover (ICON_H["sound"] or ICON["sound"] or Solid("#00000000"))
-            action [ToggleMute("music"), ToggleMute("sfx"), ToggleMute("voice")]
+            idle (Transform(ICON["sound"], xysize=(s, s)) if ICON["sound"] else Solid("#00000000"))
+            hover (Transform(ICON_H["sound"] or ICON["sound"], xysize=(s, s)) if (ICON_H["sound"] or ICON["sound"]) else Solid("#00000000"))
+            action ToggleMute(["music", "sfx", "voice"])
             xysize (s, s)
         if is_muted():
             text "✕":
@@ -716,8 +739,8 @@ screen volna_topbar():
 screen volna_btn(lbl, icon, act):
     $ bw = MENU_BTN_W
     $ bh = MENU_BTN_H
-    $ s = int(bh * 0.60)
-    $ ipx = int(bw * 0.04)
+    $ s = int(bh * 0.72)
+    $ ipx = int(bw * 0.03)
     button:
         action act
         xsize bw
@@ -732,7 +755,7 @@ screen volna_btn(lbl, icon, act):
             xalign 0.5
             yalign 0.5
             size int(H * 0.026)
-            font (FONT_UI or gui.text_font)
+            font FONT_UI
             color "#e8dcc8"
             hover_color "#ffcf5c"
 
@@ -756,14 +779,14 @@ screen volna_nav(lbl, icon, act):
             xpos int(bw * 0.24)
             yalign 0.5
             size int(H * 0.023)
-            font (FONT_UI or gui.text_font)
+            font FONT_UI
             color "#e8dcc8"
             hover_color "#ffcf5c"
 
 screen main_menu():
     tag menu
     on "show" action Function(M, "krampus", 0.5, 1.5)
-    add (MM_BG if MM_BG else Solid("#120a08")) zoom MM_ZOOM xalign 0.5 yalign 0.5
+    add (_fit_bg(MM_BG) if MM_BG else Solid("#120a08"))
     $ n_open = len(persistent.volna_endings)
     use volna_topbar
 
@@ -771,21 +794,22 @@ screen main_menu():
         xpos int(W * 0.04)
         xsize int(W * 0.30)
         yalign 0.5
-        spacing int(H * 0.012)
+        yoffset -int(H * 0.03)
+        spacing int(H * 0.004)
 
         if G_LOGO:
             add G_LOGO zoom LOGO_ZOOM_BIG xalign 0.5
         else:
             text "VOLNA":
                 size int(H * 0.12)
-                font (FONT_UI or gui.text_font)
+                font FONT_UI
                 color "#f4e9d8"
                 xalign 0.5
                 text_align 0.5
                 outlines [(5, "#120a08", 0, 0)]
             text "С НОВЫМ ГОДОМ":
                 size int(H * 0.036)
-                font (FONT_UI or gui.text_font)
+                font FONT_UI
                 color "#f5a623"
                 kerning int(H * 0.008)
                 xalign 0.5
@@ -796,7 +820,7 @@ screen main_menu():
             add G_DIV zoom DIV_ZOOM_MENU xalign 0.5
 
         vbox:
-            spacing int(H * 0.012)
+            spacing int(H * 0.006)
             xalign 0.5
             use volna_btn("НАЧАТЬ СМЕНУ", "start", Start())
             use volna_btn("ЗАГРУЗИТЬ", "back", ShowMenu("load"))
@@ -821,7 +845,7 @@ screen main_menu():
         text "Открыто концовок: [n_open] / 10":
             xalign 0.5
             size int(H * 0.022)
-            font (FONT_UI or gui.text_font)
+            font TEXT_FONT
             color "#cbb9a2"
 
 
@@ -852,7 +876,7 @@ screen endings():
             spacing int(H * 0.026)
             text "СОБРАНО: [n_open] / 10":
                 size int(H * 0.030)
-                font (FONT_UI or gui.text_font)
+                font FONT_UI
                 color "#f5a623"
             grid 2 5:
                 xspacing int(W * 0.025)
@@ -871,24 +895,26 @@ screen endings():
                             add Solid("#1a100c") xysize (cw, chh)
                         vbox:
                             xpos int(cw * 0.10)
-                            ypos int(chh * 0.22)
+                            ypos int(chh * 0.28)
                             spacing int(H * 0.008)
                             text (title if opened else "? ? ?"):
                                 size int(H * 0.026)
-                                font (FONT_UI or gui.text_font)
+                                font FONT_UI
                                 color tcol
                             text (desc if opened else "Ещё не открыта."):
                                 size int(H * 0.019)
+                                font TEXT_FONT
                                 color dcol
                                 xmaximum int(cw * 0.68)
                         if opened and G_STAMP:
-                            add G_STAMP zoom 0.20 xpos int(cw * 0.86) yalign 0.5
+                            add G_STAMP zoom 0.20 xpos (cw - int(cw * 0.035)) ypos (chh - int(chh * 0.045)) xanchor 0.5 yanchor 0.5
 
 screen ending_card(k):
     modal True
     zorder 150
     $ e = end_data(k)
-    $ s = int(H * 0.11)
+    $ s = int(H * 0.10)
+    $ s2 = int(H * 0.13)
     add Solid("#07040390")
     frame:
         xalign 0.5
@@ -899,14 +925,16 @@ screen ending_card(k):
         vbox:
             spacing int(H * 0.016)
             xfill True
+            null height int(H * 0.025)
             text e[1]:
                 size int(H * 0.042)
-                font (FONT_UI or gui.text_font)
+                font FONT_UI
                 color ("#2a1a10" if e[2] == "good" else "#f4e9d8")
                 xalign 0.5
                 text_align 0.5
             text e[3]:
                 size int(H * 0.022)
+                font TEXT_FONT
                 color ("#5a4530" if e[2] == "good" else "#d9cfbe")
                 xalign 0.5
                 text_align 0.5
@@ -927,20 +955,20 @@ screen ending_card(k):
 
                 if ICON["star"]:
                     fixed:
-                        xysize (s, s)
+                        xysize (s2, s2)
                         yalign 0.5
                         imagebutton:
-                            idle Transform(ICON["star"], xysize=(s, s))
-                            hover Transform(ICON_H["star"] or ICON["star"], xysize=(s, s))
+                            idle Transform(ICON["star"], xysize=(s2, s2))
+                            hover Transform(ICON_H["star"] or ICON["star"], xysize=(s2, s2))
                             action [Hide("ending_card"), ShowMenu("endings")]
 
                 if ICON["back"]:
                     fixed:
-                        xysize (s, s)
+                        xysize (s2, s2)
                         yalign 0.5
                         imagebutton:
-                            idle Transform(ICON["back"], xysize=(s, s))
-                            hover Transform(ICON_H["back"] or ICON["back"], xysize=(s, s))
+                            idle Transform(ICON["back"], xysize=(s2, s2))
+                            hover Transform(ICON_H["back"] or ICON["back"], xysize=(s2, s2))
                             action [Hide("ending_card"), Function(STOPALL), MainMenu()]
 
 
@@ -958,13 +986,13 @@ screen input(prompt):
             xfill True
             text prompt:
                 size int(H * 0.028)
-                font (FONT_UI or gui.text_font)
+                font FONT_UI
                 color "#ffcf5c"
                 xalign 0.5
                 text_align 0.5
             input id "input":
                 size int(H * 0.032)
-                font gui.text_font
+                font TEXT_FONT
                 color "#f4e9d8"
                 xalign 0.5
                 text_align 0.5
