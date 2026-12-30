@@ -35,7 +35,7 @@ default stay = []
 default n_open = 0
 
 # ---------------------------------------------------------------- АССЕТЫ
-init -5 python:
+init 5 python:
     import random
     import unicodedata
 
@@ -262,7 +262,6 @@ init -5 python:
     }
     EMOS = ["norm", "happy", "sad", "angry"]
     HAVE = set()
-    DISP_SIZE = {}
 
     def _reg(tag, emo, target):
         cands = []
@@ -279,14 +278,8 @@ init -5 python:
         try:
             w, h = renpy.image_size(p)
             img = im.FactorScale(p, target / float(h))
-            DISP_SIZE[tag + " " + emo] = (w * target / float(h), target)
         except Exception:
             img = p
-            try:
-                w, h = renpy.image_size(p)
-                DISP_SIZE[tag + " " + emo] = (w, h)
-            except Exception:
-                pass
         renpy.image(tag + " " + emo, img)
         HAVE.add(tag + " " + emo)
 
@@ -300,8 +293,6 @@ init -5 python:
                 for _a in EMOS:
                     if (_t + " " + _a) in HAVE:
                         renpy.image(_t + " " + _e, _t + " " + _a)
-                        if (_t + " " + _a) in DISP_SIZE:
-                            DISP_SIZE[_t + " " + _e] = DISP_SIZE[_t + " " + _a]
                         HAVE.add(_t + " " + _e)
                         break
 
@@ -367,6 +358,12 @@ init -5 python:
 
     # ---- расстановка: сколько фигур на экране -> равномерные позиции
     ORDER = ["emil", "maxim", "egor", "daniil", "vanya", "krampus"]
+    POSX = {1: [0.5],
+            2: [0.28, 0.72],
+            3: [0.20, 0.50, 0.80],
+            4: [0.16, 0.39, 0.62, 0.85],
+            5: [0.12, 0.31, 0.50, 0.69, 0.88],
+            6: [0.10, 0.26, 0.42, 0.58, 0.74, 0.90]}
     EMO = dict((t, "norm") for t in ORDER)
     POS = {}
     ON = set()
@@ -390,33 +387,18 @@ init -5 python:
             ON.discard(tag)
             POS.pop(tag, None)
 
-    def _volna_layout_characters(tags):
-        active = [t for t in ORDER if t in tags]
-        if not active:
-            return
-        base_z = dict((t, 1.06 if t == "krampus" else 1.0) for t in active)
-        widths = []
-        for t in active:
-            key = t + " " + EMO[t]
-            dw, dh = DISP_SIZE.get(key, (W * 0.18, GUY_H))
-            widths.append(dw * base_z[t])
-        n = len(active)
-        gap = W * 0.025
-        required = sum(widths) + gap * (n - 1)
-        fit = min(1.0, (W * 0.90) / required) if required > 0 else 1.0
-        scaled = [w * fit for w in widths]
-        total = sum(scaled) + gap * fit * (n - 1)
-        x = (W - total) / 2.0
-        for i, t in enumerate(active):
-            _show(t, (x + scaled[i] / 2.0) / W, base_z[t] * fit)
-            x += scaled[i] + gap * fit
-
     def CAST(*tags):
         for t in ORDER:
             if t not in tags:
                 _drop(t)
-        _volna_layout_characters(tags)
-        renpy.transition(dissolve)
+        xs = POSX.get(len(tags), POSX[6])
+        i = 0
+        for t in ORDER:
+            if t in tags:
+                z = 1.06 if t == "krampus" else 1.0
+                _show(t, xs[i], z)
+                i += 1
+        renpy.transition(Dissolve(0.20))
 
     def N():
         for t in list(ON):
@@ -563,6 +545,13 @@ init 10 python:
     style.default.font = FONT_TEXT
     style.button_text.font = FONT_UI
 
+    def _volna_adjust_view_size(pwidth, pheight):
+        vwidth, vheight = config.screen_width, config.screen_height
+        ratio = max(1.0 * pwidth / vwidth, 1.0 * pheight / vheight)
+        return (max(1, int(vwidth * ratio)), max(1, int(vheight * ratio)))
+
+    config.adjust_view_size = _volna_adjust_view_size
+
     G_CAP_H = _pick("gui/cap_hover.png")
 
     TB_TARGET_W = int(W * 0.72)
@@ -614,12 +603,15 @@ init 10 python:
     CHOICE_IDLE = Frame(G_CH_I, 30, 30) if G_CH_I else None
     CHOICE_HOVER = Frame(G_CH_H, 30, 30) if G_CH_H else CHOICE_IDLE
     CHOICE_PRESSED = Frame(G_CH_P, 30, 30) if G_CH_P else CHOICE_IDLE
-    CHOICE_W = int(W * 0.50)
+    CHOICE_W = int(W * 0.60)
     CHOICE_PAD_X = int(W * 0.02)
     CHOICE_PAD_Y = int(H * 0.020)
-    CHOICE_SIZE = int(H * 0.026)
-    CHOICE_H = int(H * 0.072)
+    CHOICE_SIZE = int(H * 0.030)
+    CHOICE_H = int(H * 0.10)
     CHOICE_SPACING = int(H * 0.012)
+    gui.choice_button_width = CHOICE_W
+    gui.choice_button_height = CHOICE_H
+    gui.choice_button_text_size = CHOICE_SIZE
 
 init 11:
     style say_window:
@@ -725,8 +717,8 @@ screen volna_topbar():
         ypos int(H * 0.035)
         xysize (s, s)
         imagebutton:
-            idle (Transform(ICON["sound"], xysize=(s, s)) if ICON["sound"] else Solid("#00000000"))
-            hover (Transform(ICON_H["sound"] or ICON["sound"], xysize=(s, s)) if (ICON_H["sound"] or ICON["sound"]) else Solid("#00000000"))
+            idle (ICON["sound"] or Solid("#00000000"))
+            hover (ICON_H["sound"] or ICON["sound"] or Solid("#00000000"))
             action ToggleMute(["music", "sfx", "voice"])
             xysize (s, s)
         if is_muted():
@@ -817,7 +809,7 @@ screen main_menu():
                 outlines [(3, "#120a08", 0, 0)]
 
         if G_DIV:
-            add G_DIV zoom DIV_ZOOM_MENU xalign 0.5
+            add G_DIV zoom DIV_ZOOM_MENU xalign 0.5 yoffset -int(H * 0.015)
 
         vbox:
             spacing int(H * 0.006)
