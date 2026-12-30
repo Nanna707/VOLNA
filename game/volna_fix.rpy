@@ -100,6 +100,23 @@ init 1 python:
 
     CAP_SIZE = (int(H * 0.15), int(H * 0.15))
 
+    LOGO_ZOOM_BIG = LOGO_ZOOM
+    if G_LOGO:
+        try:
+            _lg_w, _lg_h = renpy.image_size(G_LOGO)
+            LOGO_ZOOM_BIG = (H * 0.36) / float(_lg_h)
+        except Exception:
+            pass
+    DIV_ZOOM_MENU = DIV_ZOOM
+    if G_DIV:
+        try:
+            _dv_w, _dv_h = renpy.image_size(G_DIV)
+            DIV_ZOOM_MENU = (W * 0.32) / float(_dv_w)
+        except Exception:
+            pass
+    MENU_BTN_W = int(W * 0.24)
+    MENU_BTN_H = int(H * 0.10)
+
     CHOICE_IDLE = Frame(G_CH_I, 30, 30) if G_CH_I else None
     CHOICE_HOVER = Frame(G_CH_H, 30, 30) if G_CH_H else CHOICE_IDLE
     CHOICE_PRESSED = Frame(G_CH_P, 30, 30) if G_CH_P else CHOICE_IDLE
@@ -169,8 +186,8 @@ init 21:
         font NAME_FONT
 
 screen volna_btn(lbl, icon, act):
-    $ bw = int(W * 0.24)
-    $ bh = int(H * 0.070)
+    $ bw = MENU_BTN_W
+    $ bh = MENU_BTN_H
     $ s = int(bh * 0.60)
     $ ipx = int(bw * 0.04)
     button:
@@ -199,32 +216,36 @@ screen main_menu():
     use volna_topbar
 
     vbox:
-        xpos 0.055
-        ypos 0.05
+        xpos int(W * 0.04)
+        xsize int(W * 0.30)
+        yalign 0.5
         spacing int(H * 0.012)
 
         if G_LOGO:
-            add G_LOGO zoom LOGO_ZOOM
+            add G_LOGO zoom LOGO_ZOOM_BIG xalign 0.5
         else:
             text "VOLNA":
                 size int(H * 0.12)
                 font (FONT_UI or gui.text_font)
                 color "#f4e9d8"
+                xalign 0.5
+                text_align 0.5
                 outlines [(5, "#120a08", 0, 0)]
             text "С НОВЫМ ГОДОМ":
                 size int(H * 0.036)
                 font (FONT_UI or gui.text_font)
                 color "#f5a623"
                 kerning int(H * 0.008)
+                xalign 0.5
+                text_align 0.5
                 outlines [(3, "#120a08", 0, 0)]
 
         if G_DIV:
-            add G_DIV zoom DIV_ZOOM
-
-        null height int(H * 0.015)
+            add G_DIV zoom DIV_ZOOM_MENU xalign 0.5
 
         vbox:
-            spacing int(H * 0.016)
+            spacing int(H * 0.012)
+            xalign 0.5
             use volna_btn("НАЧАТЬ СМЕНУ", "start", Start())
             use volna_btn("ЗАГРУЗИТЬ", "back", ShowMenu("load"))
             use volna_btn("КОНЦОВКИ", "star", ShowMenu("endings"))
