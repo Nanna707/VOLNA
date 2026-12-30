@@ -390,7 +390,7 @@ init -5 python:
             ON.discard(tag)
             POS.pop(tag, None)
 
-    def _layout(tags):
+    def _volna_layout_characters(tags):
         active = [t for t in ORDER if t in tags]
         if not active:
             return
@@ -415,7 +415,7 @@ init -5 python:
         for t in ORDER:
             if t not in tags:
                 _drop(t)
-        _layout(tags)
+        _volna_layout_characters(tags)
         renpy.transition(dissolve)
 
     def N():
